@@ -353,6 +353,14 @@
   .ai-btn:disabled { opacity: .6; cursor: wait; transform: none; }
   .ai-loading { margin-top: 14px; font-family: var(--font-ui); font-size: 12.5px;
     color: var(--muted); text-align: center; }
+  .ai-keyrow input { flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border);
+    background: var(--panel-2); color: var(--fg); font-size:12px; }
+  .ai-keyrow input::placeholder { color: var(--muted); opacity: .7; }
+  .ai-keyrow #orKeySave { padding:8px 14px; font-size:11px; font-weight:700;
+    background: var(--panel-2); border:1px solid var(--border); color:var(--fg);
+    border-radius:8px; cursor:pointer; }
+  .ai-keyrow #orKeySave:hover { background: var(--border); }
+  .ai-keyrow #orKeyStatus { font-size:11px; font-weight:600; flex:0 0 auto; }
   .ai-report { margin-top: 16px; font-family: var(--font-ui); font-size: 14px; line-height: 1.75; }
   .ai-risk { display: inline-block; font-family: var(--font-display); font-weight: 700;
     font-size: 12px; letter-spacing: 2px; padding: 8px 14px; border-radius: 999px;
@@ -488,6 +496,12 @@
         <div class="ai-sub">Runs automatically with every scan — forensic risk rating, scanner cross-check and project-history investigation.</div>
       </div>
       <button class="ai-btn" id="aiBtn" type="button" onclick="analyzeRisk()">🤖 AI RISK ANALYZE</button>
+      <div class="ai-keyrow" style="display:flex;gap:8px;align-items:center;margin-top:10px;">
+        <label style="font-size:11px;color:var(--muted);flex:0 0 130px;">OpenRouter key (optional, best models):</label>
+        <input type="password" id="orKeyInput" placeholder="sk-or-v1-…" autocomplete="off" style="flex:1;">
+        <button class="ai-btn" id="orKeySave" type="button" style="flex:0 0 110px;font-size:11px;padding:6px 10px;">Save</button>
+        <span id="orKeyStatus" style="font-size:11px;color:var(--green);">none — free keyless AI</span>
+      </div>
       <div class="ai-loading" id="aiLoading" style="display:none;">AI investigator is analyzing on-chain evidence &amp; project history…</div>
       <div id="aiReport" class="ai-report"></div>
     </div>
@@ -1201,8 +1215,52 @@ $('addr').addEventListener('keydown', e => { if (e.key === 'Enter') startScan();
 
 // ---------- AI risk analysis (auto-runs after every scan) ----------
 const NVIDIA_NIM_KEY = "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";
-const AI_ENDPOINT = 'https://text.pollinations.ai/openai';
+const AI_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
+const POLLINATIONS_ENDPOINT = 'https://text.pollinations.ai/openai';
+// Best free OpenRouter models, ordered by accuracy for forensic risk analysis.
+// Verified working with the user's key: nemotron-3.5-lightning, nemotron-3-nano-omni-reasoning,
+// nemotron-3.5-super-vl, recursive/flint-v1.1. Gemma/GLM/Nemotron-Ultra often 429/404 on shared pool.
+const AI_MODELS = [
+  'nvidia/nemotron-3.5-lightning:free',
+  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+  'nvidia/nemotron-3.5-super-vl:free',
+  'recursive/flint-v1.1:free'
+];
 let aiSeq = 0;
+let OPENROUTER_API_KEY = '';
+
+function loadOrKey() {
+  try { return localStorage.getItem('rugcheck_or_key') || ''; } catch (e) { return ''; }
+}
+function saveOrKey(k) {
+  try { localStorage.setItem('rugcheck_or_key', k); } catch (e) {}
+}
+function updateOrKeyUI() {
+  const el = $('orKeyStatus');
+  const inp = $('orKeyInput');
+  if (!el || !inp) return;
+  const hasKey = !!OPENROUTER_API_KEY;
+  el.textContent = hasKey ? 'key saved — OpenRouter best models' : 'none — free keyless AI';
+  el.style.color = hasKey ? 'var(--green)' : 'var(--muted)';
+  if (inp && !inp.value) inp.value = '';
+}
+
+// wire up OpenRouter key input
+const orSave = $('orKeySave');
+const orInp = $('orKeyInput');
+if (orSave && orInp) {
+  OPENROUTER_API_KEY = loadOrKey();
+  if (OPENROUTER_API_KEY) orInp.value = OPENROUTER_API_KEY;
+  updateOrKeyUI();
+  orSave.onclick = () => {
+    const k = (orInp.value || '').trim();
+    if (k && !k.startsWith('sk-or-v1-')) { showToast('OpenRouter keys start with sk-or-v1-', true); return; }
+    OPENROUTER_API_KEY = k;
+    saveOrKey(k);
+    updateOrKeyUI();
+    showToast(k ? 'OpenRouter key saved — best models enabled' : 'Key cleared — using free keyless AI');
+  };
+}
 
 const cleanTxt = s => String(s == null ? '' : s).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 
@@ -1229,7 +1287,7 @@ async function fetchReputation(name, sym) {
   return out;
 }
 
-function renderAiText(aiText, rep) {
+function renderAiText(aiText, rep, model) {
   const box = $('aiReport');
   if (!box) return;
   let risk = '';
@@ -1239,7 +1297,7 @@ function renderAiText(aiText, rep) {
   let html = '';
   if (risk) html += '<div class="ai-risk risk-' + risk.toLowerCase() + '">AI RISK LEVEL: ' + risk + '</div>';
   html += '<div class="ai-text">' + esc(bodyText || aiText) + '</div>';
-  html += '<div class="ai-meta">Rule-based threat index: ' + rep.score + '/100 — ' + esc(rep.label) + '</div>';
+  html += '<div class="ai-meta">AI model: ' + esc(model || 'unknown') + ' — rule-based threat index: ' + rep.score + '/100 — ' + esc(rep.label) + '</div>';
   box.innerHTML = html;
 }
 
@@ -1279,7 +1337,7 @@ async function analyzeRisk() {
   try {
     const c = JSON.parse(localStorage.getItem(cacheKey) || 'null');
     if (c && c.text && c.ts && Date.now() - c.ts < 15 * 60 * 1000) {
-      renderAiText(c.text, r.rep);
+      renderAiText(c.text, r.rep, c.model || 'cached');
       btn.textContent = '↻ RE-RUN AI RISK ANALYZE';
       if (load) load.style.display = 'none';
       return;
@@ -1303,6 +1361,8 @@ async function analyzeRisk() {
   const hpInfo = d.hp ? JSON.stringify({
     honeypot: !!(d.hp.honeypotResult && d.hp.honeypotResult.isHoneypot),
     simulation: d.hp.simulationResult || null,
+    buyTax: d.hp.simulationResult ? (d.hp.simulationResult.buyTax || d.hp.simulationResult.buyTax === 0 ? d.hp.simulationResult.buyTax : null) : null,
+    sellTax: d.hp.simulationResult ? (d.hp.simulationResult.sellTax || d.hp.simulationResult.sellTax === 0 ? d.hp.simulationResult.sellTax : null) : null,
     holderAnalysis: d.hp.holderAnalysis || null,
     flags: d.hp.summary && d.hp.summary.flags ? d.hp.summary.flags : [],
     risk: d.hp.summary ? d.hp.summary.risk : null,
@@ -1323,9 +1383,11 @@ TOKEN: ${name} ($${sym})
 CHAIN: ${CHAINS[d.chainKey].name}
 ADDRESS: ${d.addr}
 SCANNER VERDICT: ${r.rep.label} — threat index ${r.rep.score}/100
+SOURCE VERIFIED: ${d.hp && d.hp.isVerified != null ? d.hp.isVerified : 'unknown'}
 HONEYPOT CONTRACT: ${d.chainKey === 'sol' ? 'n/a' : hpInfo}
 SOLANA AUTHORITY: ${d.chainKey === 'sol' ? JSON.stringify(d.sol) + ' top10=' + d.top10 : 'n/a'}
 OWNER: ${d.owner ? JSON.stringify(d.owner) : 'n/a'}
+BUY/SELL TAX: buy=${d.hp && d.hp.simulationResult && d.hp.simulationResult.buyTax != null ? d.hp.simulationResult.buyTax : 'n/a'}% / sell=${d.hp && d.hp.simulationResult && d.hp.simulationResult.sellTax != null ? d.hp.simulationResult.sellTax : 'n/a'}%
 MINT CHECK: ${d.mint === null ? 'n/a' : d.mint}
 LIQUIDITY USD: ${liq != null ? Math.round(liq) : 'none'}
 MARKET CAP USD: ${mc != null ? Math.round(mc) : 'unknown'}
@@ -1339,58 +1401,118 @@ ${repu.length ? repu.map(w => '- ' + w.title + ': ' + w.extract).join('\n') : '-
 
   let aiText = '';
   let lastErrText = '';
-  for (let attempt = 0; attempt <= 4 && !aiText; attempt++) {
-    try {
-      // NVIDIA integrate.api.nvidia.com sends no CORS headers (key kept above for proxy use).
-      // Pollinations is a free, keyless, CORS-enabled OpenAI-compatible endpoint; free tier is
-      // rate-limited to 1 reply / 45s, so on 402/429 we read "Retry after Ns" and auto-retry.
-      const resp = await fetch(AI_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'openai-fast',
-          messages: [
-            { role: 'system', content: 'You are a precise crypto forensic security investigator. Reply in plain text only, exactly in the requested labelled format. No markdown. Never invent facts.' },
-            { role: 'user', content: prompt }
-          ],
-          max_tokens: 650,
-          temperature: 0.25
-        })
-      });
-      const raw = await resp.text();
-      let result = null;
-      try { result = JSON.parse(raw); } catch (e) {}
-      if (!resp.ok) {
-        const msg = result && result.error ? (result.error.message || JSON.stringify(result.error)) : raw.slice(0, 200);
-        if ((resp.status === 402 || resp.status === 429) && attempt < 4) {
-          let waitMs = 20000;
-          const m = String(msg).match(/retry after\s*(\d+)\s*s/i);
-          if (m) waitMs = (parseInt(m[1], 10) + 2) * 1000;
-          await aiWait(Math.min(waitMs, 60000), load);
+  let usedModel = '';
+  const useOpenRouter = !!OPENROUTER_API_KEY;
+  const endpoint = useOpenRouter ? AI_ENDPOINT : POLLINATIONS_ENDPOINT;
+
+  if (useOpenRouter) {
+    for (let mi = 0; mi < AI_MODELS.length && !aiText; mi++) {
+      const model = AI_MODELS[mi];
+      for (let attempt = 0; attempt <= 2 && !aiText; attempt++) {
+        try {
+          const resp = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + OPENROUTER_API_KEY,
+              'HTTP-Referer': 'https://wolverup.github.io/RUGCHECK/',
+              'X-Title': 'RugCheck Token Safety Scanner'
+            },
+            body: JSON.stringify({
+              model: model,
+              messages: [
+                { role: 'system', content: 'You are a precise crypto forensic security investigator. Reply in plain text only, exactly in the requested labelled format. No markdown, no code fences, no JSON. Never invent facts or historical incidents.' },
+                { role: 'user', content: prompt }
+              ],
+              max_tokens: 700,
+              temperature: 0.2
+            })
+          });
+          const raw = await resp.text();
+          let result = null;
+          try { result = JSON.parse(raw); } catch (e) {}
+          if (!resp.ok) {
+            const msg = result && result.error ? (result.error.message || JSON.stringify(result.error)) : raw.slice(0, 200);
+            if ((resp.status === 402 || resp.status === 429 || resp.status === 400) && attempt < 2) {
+              let waitMs = 15000;
+              const m = String(msg).match(/retry after\s*(\d+)\s*s/i);
+              if (m) waitMs = (parseInt(m[1], 10) + 2) * 1000;
+              await aiWait(Math.min(waitMs, 60000), load);
+              if (seq !== aiSeq) return;
+              if (load) load.textContent = 'AI investigator is analyzing on-chain evidence & project history…';
+              continue;
+            }
+            // model unavailable on this provider -> try next model
+            break;
+          }
+          aiText = result && result.choices && result.choices[0] && result.choices[0].message
+            ? (result.choices[0].message.content || '') : '';
+          if (!aiText) throw new Error('empty response from AI endpoint');
+          usedModel = model;
+        } catch (e) {
+          lastErrText = e && e.message ? e.message : 'unknown error';
+          if (/Failed to fetch|NetworkError|Load failed/i.test(lastErrText)) {
+            await aiWait(3000, load);
+            if (seq !== aiSeq) return;
+            continue;
+          }
+          break;
+        }
+      }
+    }
+  } else {
+    // No key: free keyless Pollinations fallback
+    for (let attempt = 0; attempt <= 3 && !aiText; attempt++) {
+      try {
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'openai-fast',
+            messages: [
+              { role: 'system', content: 'You are a precise crypto forensic security investigator. Reply in plain text only, exactly in the requested labelled format. No markdown, no code fences, no JSON. Never invent facts or historical incidents.' },
+              { role: 'user', content: prompt }
+            ],
+            max_tokens: 700,
+            temperature: 0.2
+          })
+        });
+        const raw = await resp.text();
+        let result = null;
+        try { result = JSON.parse(raw); } catch (e) {}
+        if (!resp.ok) {
+          const msg = result && result.error ? (result.error.message || JSON.stringify(result.error)) : raw.slice(0, 200);
+          if ((resp.status === 402 || resp.status === 429) && attempt < 3) {
+            let waitMs = 20000;
+            const m = String(msg).match(/retry after\s*(\d+)\s*s/i);
+            if (m) waitMs = (parseInt(m[1], 10) + 2) * 1000;
+            await aiWait(Math.min(waitMs, 60000), load);
+            if (seq !== aiSeq) return;
+            if (load) load.textContent = 'AI investigator is analyzing on-chain evidence & project history…';
+            continue;
+          }
+          throw new Error('HTTP ' + resp.status + (msg ? ' — ' + String(msg).slice(0, 140) : ''));
+        }
+        aiText = result && result.choices && result.choices[0] && result.choices[0].message
+          ? (result.choices[0].message.content || '') : '';
+        if (!aiText) throw new Error('empty response from AI endpoint');
+        usedModel = 'pollinations openai-fast';
+      } catch (e) {
+        lastErrText = e && e.message ? e.message : 'unknown error';
+        if (/Failed to fetch|NetworkError|Load failed/i.test(lastErrText)) {
+          await aiWait(3000, load);
           if (seq !== aiSeq) return;
-          if (load) load.textContent = 'AI investigator is analyzing on-chain evidence & project history…';
           continue;
         }
-        throw new Error('HTTP ' + resp.status + (msg ? ' — ' + String(msg).slice(0, 140) : ''));
+        break;
       }
-      aiText = result && result.choices && result.choices[0] && result.choices[0].message
-        ? (result.choices[0].message.content || '') : '';
-      if (!aiText) throw new Error('empty response from AI endpoint');
-    } catch (e) {
-      lastErrText = e && e.message ? e.message : 'unknown error';
-      if (attempt < 1 && /Failed to fetch|NetworkError|Load failed/i.test(lastErrText)) {
-        await aiWait(3000, load);
-        if (seq !== aiSeq) return;
-        continue;
-      }
-      break;
     }
   }
 
   if (seq !== aiSeq) return;
   if (aiText) {
-    renderAiText(aiText, r.rep);
-    try { localStorage.setItem(cacheKey, JSON.stringify({ text: aiText, ts: Date.now() })); } catch (e) {}
+    renderAiText(aiText, r.rep, usedModel);
+    try { localStorage.setItem(cacheKey, JSON.stringify({ text: aiText, ts: Date.now(), model: usedModel })); } catch (e) {}
   } else {
     box.innerHTML = '<div class="ai-error">AI analysis failed: ' + esc(lastErrText || 'unknown error') + '</div>' +
       '<div class="ai-meta">The scanner report below is still valid — you can re-run the AI analysis.</div>';
