@@ -238,7 +238,7 @@
     vertical-align: -2px; animation: blink 1.1s steps(1) infinite; margin-left: 2px; }
 
   /* ---------- report ---------- */
-  .report { max-width: 880px; margin: 40px auto 0; padding: 0 20px; display: none; }
+  .report { max-width: 880px; margin: 24px auto 0; padding: 0 20px; display: none; }
   .rep-card { background: var(--panel); border: 1px solid var(--border); border-radius: 22px;
     overflow: hidden; backdrop-filter: blur(16px);
     box-shadow: var(--shadow), 0 0 50px var(--glow-blue); }
@@ -335,7 +335,7 @@
     letter-spacing: .3px; line-height: 1.8; }
 
   /* ---------- AI risk analysis ---------- */
-  .ai-section { max-width: 880px; margin: 24px auto 0; padding: 0 20px; display: none; }
+  .ai-section { max-width: 880px; margin: 40px auto 0; padding: 0 20px; display: none; }
   .ai-card { background: var(--panel); border: 1px solid color-mix(in srgb, var(--purple) 45%, var(--border));
     border-radius: 22px; padding: 24px; backdrop-filter: blur(16px);
     box-shadow: var(--shadow), 0 0 46px var(--glow-purple); }
@@ -354,6 +354,15 @@
   .ai-loading { margin-top: 14px; font-family: var(--font-ui); font-size: 12.5px;
     color: var(--muted); text-align: center; }
   .ai-report { margin-top: 16px; font-family: var(--font-ui); font-size: 14px; line-height: 1.75; }
+  .ai-risk { display: inline-block; font-family: var(--font-display); font-weight: 700;
+    font-size: 12px; letter-spacing: 2px; padding: 8px 14px; border-radius: 999px;
+    margin-bottom: 12px; border: 1px solid; }
+  .ai-risk.risk-low { color: var(--green); border-color: var(--green);
+    background: color-mix(in srgb, var(--green) 12%, transparent); }
+  .ai-risk.risk-medium { color: var(--amber); border-color: var(--amber);
+    background: color-mix(in srgb, var(--amber) 12%, transparent); }
+  .ai-risk.risk-high, .ai-risk.risk-critical, .ai-risk.risk-severe { color: var(--red); border-color: var(--red);
+    background: color-mix(in srgb, var(--red) 12%, transparent); }
   .ai-text { color: var(--fg); background: var(--panel-2); border: 1px solid var(--border);
     border-radius: 12px; padding: 14px 16px; white-space: pre-wrap; }
   .ai-meta { margin-top: 8px; font-size: 12px; color: var(--muted); }
@@ -472,19 +481,19 @@
     <div class="term" id="termBox"></div>
   </section>
 
-  <section class="report" id="report"></section>
-
   <section class="ai-section" id="aiSection">
     <div class="ai-card">
       <div class="ai-head">
         <div class="ai-title">// AI RISK ANALYZE</div>
-        <div class="ai-sub">AI analyst — a natural-language second opinion on the scanner data above.</div>
+        <div class="ai-sub">Runs automatically with every scan — forensic risk rating, scanner cross-check and project-history investigation.</div>
       </div>
       <button class="ai-btn" id="aiBtn" type="button" onclick="analyzeRisk()">🤖 AI RISK ANALYZE</button>
-      <div class="ai-loading" id="aiLoading" style="display:none;">contacting AI analyst…</div>
+      <div class="ai-loading" id="aiLoading" style="display:none;">AI investigator is analyzing on-chain evidence &amp; project history…</div>
       <div id="aiReport" class="ai-report"></div>
     </div>
   </section>
+
+  <section class="report" id="report"></section>
 
   <footer>
     <div class="fw">🐺</div>
@@ -1015,12 +1024,15 @@ function resetScan() {
   $('report').innerHTML = '';
   $('term').style.display = 'none';
   $('termBox').innerHTML = '';
+  aiSeq++;
   const aiSec = $('aiSection');
   if (aiSec) aiSec.style.display = 'none';
   const aiRep = $('aiReport');
   if (aiRep) aiRep.innerHTML = '';
   const aiLd = $('aiLoading');
   if (aiLd) aiLd.style.display = 'none';
+  const aiBtnR = $('aiBtn');
+  if (aiBtnR) { aiBtnR.disabled = false; aiBtnR.textContent = '🤖 AI RISK ANALYZE'; }
   lastReport = null;
   $('addr').value = '';
   $('addr').focus();
@@ -1034,10 +1046,15 @@ async function startScan() {
   const err = $('err');
   err.style.display = 'none';
   $('report').style.display = 'none';
+  aiSeq++;
   const aiSec0 = $('aiSection');
   if (aiSec0) aiSec0.style.display = 'none';
   const aiRep0 = $('aiReport');
   if (aiRep0) aiRep0.innerHTML = '';
+  const aiLd0 = $('aiLoading');
+  if (aiLd0) aiLd0.style.display = 'none';
+  const aiBtn0 = $('aiBtn');
+  if (aiBtn0) { aiBtn0.disabled = false; aiBtn0.textContent = '🤖 AI RISK ANALYZE'; }
 
   if (!raw) { err.textContent = 'paste a token contract address first'; err.style.display='block'; return; }
   const chainKey = detectChain(raw);
@@ -1144,7 +1161,11 @@ async function startScan() {
     lastReport = {data, rep};
     renderReport(data, rep);
     const aiSec = $('aiSection');
-    if (aiSec) aiSec.style.display = 'block';
+    if (aiSec) {
+      aiSec.style.display = 'block';
+      aiSec.scrollIntoView({behavior:'smooth', block:'start'});
+      setTimeout(() => { try { analyzeRisk(); } catch (e) {} }, 350);
+    }
   } catch (e) {
     console.error(e);
     await tline('scanner error: ' + (e && e.message ? e.message : 'unknown'), 'warnred');
@@ -1178,8 +1199,61 @@ $('addr').addEventListener('keydown', e => { if (e.key === 'Enter') startScan();
   }
 })();
 
-// ---------- hidden NVIDIA NIM AI risk analysis ----------
+// ---------- AI risk analysis (auto-runs after every scan) ----------
 const NVIDIA_NIM_KEY = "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";
+const AI_ENDPOINT = 'https://text.pollinations.ai/openai';
+let aiSeq = 0;
+
+const cleanTxt = s => String(s == null ? '' : s).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+
+async function fetchReputation(name, sym) {
+  const out = [];
+  try {
+    const q = encodeURIComponent(`${name} ${sym} cryptocurrency scam OR rug pull OR collapse OR stolen`);
+    const url = 'https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=' + q +
+      '&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&format=json&origin=*';
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 6000);
+    try {
+      const r = await fetch(url, { signal: ctrl.signal });
+      if (r.ok) {
+        const j = await r.json();
+        const pages = j && j.query && j.query.pages ? Object.values(j.query.pages) : [];
+        pages.sort((a, b) => (a.index || 99) - (b.index || 99));
+        for (const p of pages.slice(0, 3)) {
+          if (p && p.title && p.extract) out.push({ title: p.title, extract: cleanTxt(p.extract).slice(0, 420) });
+        }
+      }
+    } finally { clearTimeout(to); }
+  } catch (e) {}
+  return out;
+}
+
+function renderAiText(aiText, rep) {
+  const box = $('aiReport');
+  if (!box) return;
+  let risk = '';
+  const m = String(aiText).match(/RISK\s*LEVEL\s*[:\-]\s*(LOW|MEDIUM|HIGH|CRITICAL|SEVERE)/i);
+  if (m) risk = m[1].toUpperCase();
+  const bodyText = String(aiText).replace(/^\s*RISK\s*LEVEL\s*[:\-]\s*(LOW|MEDIUM|HIGH|CRITICAL|SEVERE)\s*[\r\n]*/i, '').trim();
+  let html = '';
+  if (risk) html += '<div class="ai-risk risk-' + risk.toLowerCase() + '">AI RISK LEVEL: ' + risk + '</div>';
+  html += '<div class="ai-text">' + esc(bodyText || aiText) + '</div>';
+  html += '<div class="ai-meta">Rule-based threat index: ' + rep.score + '/100 — ' + esc(rep.label) + '</div>';
+  box.innerHTML = html;
+}
+
+function aiWait(ms, loadEl) {
+  return new Promise(resolve => {
+    const end = Date.now() + ms;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      if (loadEl) loadEl.textContent = 'AI analyst is rate-limited — auto-retrying in ' + left + 's…';
+      if (left <= 0) resolve(); else setTimeout(tick, 250);
+    };
+    tick();
+  });
+}
 
 async function analyzeRisk() {
   const btn = $('aiBtn');
@@ -1187,6 +1261,7 @@ async function analyzeRisk() {
   const load = $('aiLoading');
   if (!lastReport) { showToast('run a scan first 🐺', true); return; }
   if (!btn || btn.disabled) return;
+  const seq = ++aiSeq;
 
   const r = lastReport, d = r.data;
   const sym = (d.hp && d.hp.token && d.hp.token.symbol) || (d.dex && d.dex.baseToken && d.dex.baseToken.symbol) || '?';
@@ -1195,52 +1270,135 @@ async function analyzeRisk() {
   const hpLiq = (hpP && typeof hpP.liquidity === 'number') ? hpP.liquidity : null;
   const dexLiq = (d.dex && d.dex.liquidity && typeof d.dex.liquidity.usd === 'number') ? d.dex.liquidity.usd : null;
   const liq = (hpLiq != null && dexLiq != null) ? Math.max(hpLiq, dexLiq) : (hpLiq != null ? hpLiq : dexLiq);
-  const flags = (r.rep.checks || [])
-    .filter(c => c.status === 'fail' || c.status === 'warn')
-    .map(c => '- [' + c.status.toUpperCase() + '] ' + String(c.title).replace(/<[^>]+>/g, '') + ': ' + String(c.desc).replace(/<[^>]+>/g, ''))
-    .join('\n');
-  const prompt = `You are a crypto security analyst. Based on the following RugCheck scan data, give a 2-3 sentence natural language risk assessment. Include: whether it is likely a honeypot/rug, the key red flags, and a short recommendation (avoid / buy small only / seems safe). Be concise. Do not output any JSON or code blocks.\n\nSCAN DATA:\nchain: ${CHAINS[d.chainKey].name}\naddress: ${d.addr}\ntoken: ${name} ($${sym})\nverdict: ${r.rep.label} (threat index ${r.rep.score}/100)\nhoneypot: ${d.hp && d.hp.honeypotResult ? d.hp.honeypotResult.isHoneypot : 'no deep simulation'}\nliquidity usd: ${liq != null ? Math.round(liq) : 'none'}\nowner: ${d.owner ? d.owner.state : 'n/a'}\nmint: ${d.mint === null ? 'n/a' : d.mint}\ntop holders: ${d.hp && d.hp.holderAnalysis ? d.hp.holderAnalysis.holders : 'n/a'}\nred flags from scanner:\n${flags || '- none'}`;
+  const ageMs = (hpP && hpP.createdAtTimestamp) ? Number(hpP.createdAtTimestamp) * 1000 : (d.dex ? d.dex.pairCreatedAt : null);
+  const age = ageMs ? fmtAge(ageMs) : 'unknown';
+  const mc = d.dex ? (d.dex.marketCap || d.dex.fdv || null) : null;
+  const holders = d.hp && d.hp.token && d.hp.token.totalHolders != null ? d.hp.token.totalHolders : null;
+
+  const cacheKey = 'rugcheck_ai_v2_' + d.chainKey + '_' + String(d.addr).toLowerCase() + '_' + r.rep.score;
+  try {
+    const c = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+    if (c && c.text && c.ts && Date.now() - c.ts < 15 * 60 * 1000) {
+      renderAiText(c.text, r.rep);
+      btn.textContent = '↻ RE-RUN AI RISK ANALYZE';
+      if (load) load.style.display = 'none';
+      return;
+    }
+  } catch (e) {}
 
   btn.disabled = true;
   btn.textContent = 'ANALYZING…';
-  if (load) load.style.display = 'block';
+  if (load) { load.style.display = 'block'; load.textContent = 'AI investigator is analyzing on-chain evidence & project history…'; }
   box.innerHTML = '';
-  try {
-    // NVIDIA integrate.api.nvidia.com sends no Access-Control-Allow-Origin header,
-    // so browsers cannot call it directly (the NIM key above is kept for a proxy setup).
-    // Pollinations is a free, keyless, CORS-enabled OpenAI-compatible endpoint.
-    const resp = await fetch('https://text.pollinations.ai/openai', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'openai',
-        messages: [
-          { role: 'system', content: 'You are a blunt crypto security analyst. Reply with plain text only, 2-3 sentences, no markdown.' },
-          { role: 'user', content: prompt }
-        ],
-        max_tokens: 300,
-        temperature: 0.6
-      })
-    });
-    if (!resp.ok) {
-      let detail = '';
-      try { detail = (await resp.text()).slice(0, 160); } catch (e) {}
-      throw new Error('AI endpoint HTTP ' + resp.status + (detail ? ' — ' + detail : ''));
+
+  const repu = await fetchReputation(name, sym);
+  if (seq !== aiSeq) return;
+  const socials = (d.dex && d.dex.info)
+    ? [].concat(d.dex.info.websites || [], d.dex.info.socials || [])
+        .map(x => (x && (x.url || x.handle)) || '').filter(Boolean).slice(0, 6)
+    : [];
+  const checksAll = (r.rep.checks || [])
+    .map(c => '- [' + c.status.toUpperCase() + '] ' + cleanTxt(c.title) + ': ' + cleanTxt(c.desc))
+    .join('\n');
+  const hpInfo = d.hp ? JSON.stringify({
+    honeypot: !!(d.hp.honeypotResult && d.hp.honeypotResult.isHoneypot),
+    simulation: d.hp.simulationResult || null,
+    holderAnalysis: d.hp.holderAnalysis || null,
+    flags: d.hp.summary && d.hp.summary.flags ? d.hp.summary.flags : [],
+    risk: d.hp.summary ? d.hp.summary.risk : null,
+    contractCode: d.hp.contractCode || null
+  }) : 'no deep honeypot simulation (not available on this chain)';
+
+  const prompt = `You are a crypto forensic investigator specializing in rug pulls, honeypots, exit scams and defunct projects where investor funds were stolen. Assess the token using ONLY the evidence below. Never invent facts or historical incidents: if something cannot be verified from the evidence, say "not verifiable from scan data". Be precise and skeptical.
+
+Return plain text (no markdown, no code fences, no JSON), max 190 words, using exactly these labelled lines:
+RISK LEVEL: LOW or MEDIUM or HIGH or CRITICAL
+VERDICT: one precise sentence
+KEY RISKS: 2-4 specific risks tied to the scanner evidence (or "none detected in scan data")
+DEFUNCT / STOLEN-FUNDS CHECK: what is known about this project's history and whether it matches known defunct/scam projects (or "no known incident found")
+RECOMMENDATION: AVOID / BUY SMALL ONLY / SAFE WITH NORMAL CAUTION
+CONFIDENCE: LOW / MEDIUM / HIGH (one short reason)
+
+TOKEN: ${name} ($${sym})
+CHAIN: ${CHAINS[d.chainKey].name}
+ADDRESS: ${d.addr}
+SCANNER VERDICT: ${r.rep.label} — threat index ${r.rep.score}/100
+HONEYPOT CONTRACT: ${d.chainKey === 'sol' ? 'n/a' : hpInfo}
+SOLANA AUTHORITY: ${d.chainKey === 'sol' ? JSON.stringify(d.sol) + ' top10=' + d.top10 : 'n/a'}
+OWNER: ${d.owner ? JSON.stringify(d.owner) : 'n/a'}
+MINT CHECK: ${d.mint === null ? 'n/a' : d.mint}
+LIQUIDITY USD: ${liq != null ? Math.round(liq) : 'none'}
+MARKET CAP USD: ${mc != null ? Math.round(mc) : 'unknown'}
+POOL AGE: ${age}
+TOTAL HOLDERS: ${holders != null ? holders : 'unknown'}
+SOCIALS / WEBSITES ON RECORD: ${socials.length ? socials.join(', ') : 'none'}
+SCANNER CHECKS:
+${checksAll || '- none'}
+REPUTATION SEARCH RESULTS (Wikipedia):
+${repu.length ? repu.map(w => '- ' + w.title + ': ' + w.extract).join('\n') : '- no matching project history found'}`;
+
+  let aiText = '';
+  let lastErrText = '';
+  for (let attempt = 0; attempt <= 4 && !aiText; attempt++) {
+    try {
+      // NVIDIA integrate.api.nvidia.com sends no CORS headers (key kept above for proxy use).
+      // Pollinations is a free, keyless, CORS-enabled OpenAI-compatible endpoint; free tier is
+      // rate-limited to 1 reply / 45s, so on 402/429 we read "Retry after Ns" and auto-retry.
+      const resp = await fetch(AI_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'openai-fast',
+          messages: [
+            { role: 'system', content: 'You are a precise crypto forensic security investigator. Reply in plain text only, exactly in the requested labelled format. No markdown. Never invent facts.' },
+            { role: 'user', content: prompt }
+          ],
+          max_tokens: 650,
+          temperature: 0.25
+        })
+      });
+      const raw = await resp.text();
+      let result = null;
+      try { result = JSON.parse(raw); } catch (e) {}
+      if (!resp.ok) {
+        const msg = result && result.error ? (result.error.message || JSON.stringify(result.error)) : raw.slice(0, 200);
+        if ((resp.status === 402 || resp.status === 429) && attempt < 4) {
+          let waitMs = 20000;
+          const m = String(msg).match(/retry after\s*(\d+)\s*s/i);
+          if (m) waitMs = (parseInt(m[1], 10) + 2) * 1000;
+          await aiWait(Math.min(waitMs, 60000), load);
+          if (seq !== aiSeq) return;
+          if (load) load.textContent = 'AI investigator is analyzing on-chain evidence & project history…';
+          continue;
+        }
+        throw new Error('HTTP ' + resp.status + (msg ? ' — ' + String(msg).slice(0, 140) : ''));
+      }
+      aiText = result && result.choices && result.choices[0] && result.choices[0].message
+        ? (result.choices[0].message.content || '') : '';
+      if (!aiText) throw new Error('empty response from AI endpoint');
+    } catch (e) {
+      lastErrText = e && e.message ? e.message : 'unknown error';
+      if (attempt < 1 && /Failed to fetch|NetworkError|Load failed/i.test(lastErrText)) {
+        await aiWait(3000, load);
+        if (seq !== aiSeq) return;
+        continue;
+      }
+      break;
     }
-    const result = await resp.json();
-    const aiText = result && result.choices && result.choices[0] && result.choices[0].message
-      ? result.choices[0].message.content : '';
-    if (!aiText) throw new Error('empty response from AI endpoint');
-    box.innerHTML = '<div class="ai-text">' + esc(aiText) + '</div>' +
-      '<div class="ai-meta">Threat index: ' + r.rep.score + '/100 — ' + esc(r.rep.label) + '</div>';
-  } catch (e) {
-    box.innerHTML = '<div class="ai-error">AI analysis failed: ' + esc(e && e.message ? e.message : 'unknown error') + '</div>';
-    showToast('AI analysis failed — scanner report is still valid', true);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '🤖 AI RISK ANALYZE';
-    if (load) load.style.display = 'none';
   }
+
+  if (seq !== aiSeq) return;
+  if (aiText) {
+    renderAiText(aiText, r.rep);
+    try { localStorage.setItem(cacheKey, JSON.stringify({ text: aiText, ts: Date.now() })); } catch (e) {}
+  } else {
+    box.innerHTML = '<div class="ai-error">AI analysis failed: ' + esc(lastErrText || 'unknown error') + '</div>' +
+      '<div class="ai-meta">The scanner report below is still valid — you can re-run the AI analysis.</div>';
+    showToast('AI analysis failed — scanner report is still valid', true);
+  }
+  btn.disabled = false;
+  btn.textContent = '↻ RE-RUN AI RISK ANALYZE';
+  if (load) load.style.display = 'none';
 }
 
 // ---------- day / night theme ----------
