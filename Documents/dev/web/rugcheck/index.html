@@ -326,7 +326,7 @@
       <div class="addr-row">
         <input id="addr" type="text" spellcheck="false" autocomplete="off"
           placeholder="paste token contract or mint address…">
-        <button class="sniff-btn" id="sniffBtn" onclick="startScan()">SNIFF IT</button>
+        <button class="sniff-btn" id="sniffBtn" onclick="startScan()">Scan AI</button>
       </div>
       <div class="err" id="err"></div>
       <div class="hint">★ = FULL SIMULATION · NOTHING STORED · NO ACCOUNTS · RUNS 100% IN YOUR BROWSER</div>
@@ -887,7 +887,7 @@ async function startScan() {
   if (chainKey === 'sol' && !isSol(raw)) { err.textContent = 'that is not a valid Solana mint address'; err.style.display='block'; return; }
 
   const btn = $('sniffBtn');
-  btn.disabled = true; btn.textContent = 'SNIFFING…';
+  btn.disabled = true; btn.textContent = 'Scanning…';
   coreState('scan');
   $('term').style.display = 'block';
   $('termBox').innerHTML = '';
@@ -1037,7 +1037,7 @@ main red flags from scanner: '}],max_tokens:512,temperature:0.7}),
     showToast('scan failed — check your connection and retry', true);
     coreState('idle');
   } finally {
-    btn.disabled = false; btn.textContent = 'SNIFF IT';
+    btn.disabled = false; btn.textContent = 'Scan AI';
   }
 }
 
