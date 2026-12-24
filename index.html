@@ -904,10 +904,10 @@ function buildReport(data) {
   const honeypotted = !!(d.hp && d.hp.honeypotResult && d.hp.honeypotResult.isHoneypot) &&
                       !(failRate2 != null && failRate2 <= 0.25);
   if (honeypotted) score = Math.max(score, 90);
-  let verdict = score >= 50 ? 'danger' : score >= 25 ? 'caution' : 'safe';
+  let verdict = score >= 50 ? 'danger' : score > 20 ? 'caution' : 'safe';
   // chains without deep simulation can never earn a full clean stamp —
   // a honeypot there is invisible to any keyless scanner
-  if (verdict === 'safe' && !d.hp && d.chainKey !== 'sol') verdict = 'caution';
+  if (verdict === 'safe' && score > 20 && !d.hp && d.chainKey !== 'sol') verdict = 'caution';
   const label = verdict === 'danger'
     ? ((honeypotted || score >= 70) ? 'CONFIRMED RUG' : 'DANGEROUS')
     : verdict === 'caution' ? 'SUSPICIOUS' : 'WOLF CLEARS IT';
