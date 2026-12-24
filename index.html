@@ -1333,7 +1333,7 @@ async function analyzeRisk() {
   const mc = d.dex ? (d.dex.marketCap || d.dex.fdv || null) : null;
   const holders = d.hp && d.hp.token && d.hp.token.totalHolders != null ? d.hp.token.totalHolders : null;
 
-  const cacheKey = 'rugcheck_ai_v2_' + d.chainKey + '_' + String(d.addr).toLowerCase() + '_' + r.rep.score;
+  const cacheKey = 'rugcheck_ai_v3_' + d.chainKey + '_' + String(d.addr).toLowerCase() + '_' + r.rep.score;
   try {
     const c = JSON.parse(localStorage.getItem(cacheKey) || 'null');
     if (c && c.text && c.ts && Date.now() - c.ts < 15 * 60 * 1000) {
@@ -1369,7 +1369,17 @@ async function analyzeRisk() {
     contractCode: d.hp.contractCode || null
   }) : 'no deep honeypot simulation (not available on this chain)';
 
-  const prompt = `You are a crypto forensic investigator specializing in rug pulls, honeypots, exit scams and defunct projects where investor funds were stolen. Assess the token using ONLY the evidence below. Never invent facts or historical incidents: if something cannot be verified from the evidence, say "not verifiable from scan data". Be precise and skeptical.
+  const prompt = `You are a precise crypto forensic investigator. Assess the token using ONLY the evidence below. Never invent facts. Weigh BOTH legitimacy signals and risk flags before concluding.
+
+LEGITIMACY SIGNALS (weigh heavily): verified source code, renounced ownership, zero/low taxes, no honeypot simulation, multi-year pool age, deep liquidity, high market cap, many holders, major DEX/CEX presence, official website/socials on record.
+
+RISK FLAGS (weigh against legitimacy): proxy contract (admin can swap logic), hidden delegate calls, active owner, high buy/sell tax, mintable supply, honeypot, sell-blocked wallets, very young pool, tiny liquidity/market cap, few holders, no verified source, known scam/rug history.
+
+RULES:
+- Do NOT mark AVOID / HIGH / CRITICAL just because of a proxy or delegate-call flag if the project is well-established (verified source, multi-year age, deep liquidity, high market cap, major DEX presence, renounced/known team). Note it as a consideration instead.
+- Mark AVOID / HIGH / CRITICAL only when clear scam evidence exists OR risk flags dominate with little legitimacy.
+- If evidence is mixed, use MEDIUM and explain both sides.
+- If something cannot be verified, say "not verifiable from scan data".
 
 Return plain text (no markdown, no code fences, no JSON), max 190 words, using exactly these labelled lines:
 RISK LEVEL: LOW or MEDIUM or HIGH or CRITICAL
@@ -1379,20 +1389,23 @@ DEFUNCT / STOLEN-FUNDS CHECK: what is known about this project's history and whe
 RECOMMENDATION: AVOID / BUY SMALL ONLY / SAFE WITH NORMAL CAUTION
 CONFIDENCE: LOW / MEDIUM / HIGH (one short reason)
 
+LEGITIMACY EVIDENCE:
+- Source verified: ${d.hp && d.hp.isVerified != null ? d.hp.isVerified : 'unknown'}
+- Pool age: ${age}
+- Liquidity USD: ${liq != null ? Math.round(liq) : 'none'}
+- Market cap USD: ${mc != null ? Math.round(mc) : 'unknown'}
+- Total holders: ${holders != null ? holders : 'unknown'}
+- Ownership: ${d.owner ? JSON.stringify(d.owner) : 'n/a'}
+- Buy/sell tax: buy=${d.hp && d.hp.simulationResult && d.hp.simulationResult.buyTax != null ? d.hp.simulationResult.buyTax : 'n/a'}% / sell=${d.hp && d.hp.simulationResult && d.hp.simulationResult.sellTax != null ? d.hp.simulationResult.sellTax : 'n/a'}%
+- Honeypot: ${d.hp && d.hp.honeypotResult && d.hp.honeypotResult.isHoneypot ? 'YES ⚠' : 'no'}
+
 TOKEN: ${name} ($${sym})
 CHAIN: ${CHAINS[d.chainKey].name}
 ADDRESS: ${d.addr}
 SCANNER VERDICT: ${r.rep.label} — threat index ${r.rep.score}/100
-SOURCE VERIFIED: ${d.hp && d.hp.isVerified != null ? d.hp.isVerified : 'unknown'}
 HONEYPOT CONTRACT: ${d.chainKey === 'sol' ? 'n/a' : hpInfo}
 SOLANA AUTHORITY: ${d.chainKey === 'sol' ? JSON.stringify(d.sol) + ' top10=' + d.top10 : 'n/a'}
-OWNER: ${d.owner ? JSON.stringify(d.owner) : 'n/a'}
-BUY/SELL TAX: buy=${d.hp && d.hp.simulationResult && d.hp.simulationResult.buyTax != null ? d.hp.simulationResult.buyTax : 'n/a'}% / sell=${d.hp && d.hp.simulationResult && d.hp.simulationResult.sellTax != null ? d.hp.simulationResult.sellTax : 'n/a'}%
 MINT CHECK: ${d.mint === null ? 'n/a' : d.mint}
-LIQUIDITY USD: ${liq != null ? Math.round(liq) : 'none'}
-MARKET CAP USD: ${mc != null ? Math.round(mc) : 'unknown'}
-POOL AGE: ${age}
-TOTAL HOLDERS: ${holders != null ? holders : 'unknown'}
 SOCIALS / WEBSITES ON RECORD: ${socials.length ? socials.join(', ') : 'none'}
 SCANNER CHECKS:
 ${checksAll || '- none'}
@@ -1470,10 +1483,10 @@ ${repu.length ? repu.map(w => '- ' + w.title + ': ' + w.extract).join('\n') : '-
           body: JSON.stringify({
             model: 'openai-fast',
             messages: [
-              { role: 'system', content: 'You are a precise crypto forensic security investigator. Reply in plain text only, exactly in the requested labelled format. No markdown, no code fences, no JSON. Never invent facts or historical incidents.' },
+              { role: 'system', content: 'You are a precise crypto forensic investigator. Weigh legitimacy signals against risk flags before concluding. Never invent facts. Reply in plain text only, exactly in the requested labelled format. No markdown, no code fences, no JSON.' },
               { role: 'user', content: prompt }
             ],
-            max_tokens: 700,
+            max_tokens: 900,
             temperature: 0.2
           })
         });
