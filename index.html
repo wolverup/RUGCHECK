@@ -904,6 +904,21 @@ function buildReport(data) {
   const honeypotted = !!(d.hp && d.hp.honeypotResult && d.hp.honeypotResult.isHoneypot) &&
                       !(failRate2 != null && failRate2 <= 0.25);
   if (honeypotted) score = Math.max(score, 90);
+
+  // ============ legitimacy discount ============
+  // established, verified tokens with deep liquidity and long history get
+  // their minor risk flags (proxy, delegate calls, unknown owner) offset so
+  // they don't get mislabeled suspicious just for being upgradeable.
+  const sim2 = d.hp && d.hp.simulationResult ? d.hp.simulationResult : {};
+  const sellTax2 = Number(sim2.sellTax), buyTax2 = Number(sim2.buyTax);
+  const deepLiq = liqUsd != null && liqUsd >= 1000000;
+  const oldPool = createdAt && (Date.now() - createdAt) > 365 * 24 * 60 * 60 * 1000;
+  const lowTax = (!isNaN(sellTax2) && sellTax2 <= 10) && (!isNaN(buyTax2) && buyTax2 <= 10);
+  const noHoneypot = !honeypotted;
+  if (deepLiq && oldPool && lowTax && noHoneypot) {
+    score = Math.max(0, score - 30);
+  }
+
   let verdict = score >= 50 ? 'danger' : score > 20 ? 'caution' : 'safe';
   // chains without deep simulation can never earn a full clean stamp —
   // a honeypot there is invisible to any keyless scanner
