@@ -326,7 +326,7 @@
       <div class="addr-row">
         <input id="addr" type="text" spellcheck="false" autocomplete="off"
           placeholder="paste token contract or mint address…">
-        <button class="sniff-btn" id="sniffBtn" onclick="startScan()">SNIFF IT</button>
+        <button class="sniff-btn" id="sniffBtn" onclick="startScan()">Scan AI</button>
       </div>
       <div class="err" id="err"></div>
       <div class="hint">★ = FULL SIMULATION · NOTHING STORED · NO ACCOUNTS · RUNS 100% IN YOUR BROWSER</div>
@@ -887,7 +887,7 @@ async function startScan() {
   if (chainKey === 'sol' && !isSol(raw)) { err.textContent = 'that is not a valid Solana mint address'; err.style.display='block'; return; }
 
   const btn = $('sniffBtn');
-  btn.disabled = true; btn.textContent = 'SNIFFING…';
+  btn.disabled = true; btn.textContent = 'Scanning…';
   coreState('scan');
   $('term').style.display = 'block';
   $('termBox').innerHTML = '';
@@ -981,6 +981,53 @@ async function startScan() {
     await sleep(300);
     await tline('SCAN COMPLETE. 🐺', 'ok');
 
+    // --- AI RISK ANALYSIS (hidden NVIDIA NIM) ---
+    const aiSection = $('aiSection');
+    if (aiSection) { aiSection.style.display = 'none'; }
+
+    // create AI section HTML & insert after .acts
+    const aiHtml = '<div id="aiSection" style="padding:12px 20px; margin-top:8px; border-top:1px solid rgba(0,229,255,0.12); font-weight:700; letter-spacing:2px; cursor:pointer; transition:.15s;"> 🤖 AI RISK ANALYZE </div><div id="aiReport" style="margin-top:12px; display:none; min-height:80px;"></div>';
+    $('acts').insertAdjacentHTML('afterend', aiHtml);
+
+    // when AI button clicked
+    $('aiSection').addEventListener('click', async () => {
+      const btn = $('aiSection');
+      const reportDiv = $('aiReport');
+      btn.disabled = true; btn.textContent = 'ANALYZING…';
+      reportDiv.innerHTML = '<div style="color:var(--muted)"> contacting AI analyst… </div>';
+      try {
+        const resp = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + (function(){/*NVIDIA_NIM_KEY*/return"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"}();())',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+            messages: [{role:'user', content:'You are a crypto security analyst. Based on the following RugCheck scan data, give a 2-3 sentence natural language risk assessment. Include: if it is likely a honeypot/rug, the key red flags, and a short recommendation (buy small only / avoid / seems safe). Be concise. Do not output any JSON or code blocks.'
+
+SCAN DATA:
+chain: ${lastReport.data.chainKey}
+address: ${lastReport.data.addr}
+verdict: ${lastReport.rep.label} (threat index ${lastReport.rep.score}/100)
+honeypot: ${lastReport.data.hp ? 'yes - ' + (lastReport.data.hp.honeypotResult ? lastReport.data.hp.honeypotResult.isHoneypot : 'unknown') : 'no deep sim'}
+liquidity: ${lastReport.data.dex && lastReport.data.dex.liquidity ? lastReport.data.dex.liquidity.usd : 'none'}
+top holders: ${lastReport.data.hp && lastReport.data.hp.holderAnalysis ? lastReport.data.hp.holderAnalysis.holders : 'n/A'}
+main red flags from scanner: '}],max_tokens:512,temperature:0.7}),
+          })
+        });
+        const result = await resp.json();
+        const aiText = result.choices?.[0]?.message?.content || 'AI analysis unavailable — NVIDIA NIM endpoint returned no content.';
+        $('aiReport').innerHTML = '<div style="color:var(--text); font-family:var(--font-mono); line-height:1.6;">' + aiText.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
+        $('aiReport').innerHTML += '<div style="margin-top:8px; font-size:12px; color:var(--muted);">Threat index: ' + lastReport.rep.score + '/100 — ' + lastReport.rep.label + '</div>';
+      } catch(e) {
+        $('aiReport').innerHTML = '<div style="color:var(--red);">AI analysis failed: ' + (e && e.message ? e.message : 'unknown error') + '. Showing rule-based report only.</div>';
+        showToast('AI analysis failed — using scanner results only', true);
+      } finally {
+        btn.disabled = false; btn.textContent = '🤖 AI RISK ANALYZE';
+      }
+    });
+
     const rep = buildReport(data);
     lastReport = {data, rep};
     renderReport(data, rep);
@@ -990,7 +1037,7 @@ async function startScan() {
     showToast('scan failed — check your connection and retry', true);
     coreState('idle');
   } finally {
-    btn.disabled = false; btn.textContent = 'SNIFF IT';
+    btn.disabled = false; btn.textContent = 'Scan AI';
   }
 }
 
