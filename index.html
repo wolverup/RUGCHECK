@@ -510,7 +510,7 @@
   <section class="report" id="report"></section>
 
   <footer>
-    <div class="fw">🐺</div>
+    <div class="fw"></div>
     <div class="fwt">FEED THE WOLF</div>
     RUGCHECK is free forever. If it saved your bags, leave a tip:
     <div class="donate">
@@ -590,7 +590,7 @@ function showToast(msg) {
 }
 function copyAddr(k) {
   navigator.clipboard.writeText(DONATE[k]).then(
-    () => showToast(k.toUpperCase() + ' donation address copied — thank you 🐺'),
+    () => showToast(k.toUpperCase() + ' donation address copied — thank you '),
     () => showToast('copy failed', true)
   );
 }
@@ -933,7 +933,7 @@ function renderReport(data, rep) {
   const ageMs = (hpPair2 && hpPair2.createdAtTimestamp) ? Number(hpPair2.createdAtTimestamp) * 1000
              : (dex ? dex.pairCreatedAt : null);
   const age = ageMs ? fmtAge(ageMs) : '—';
-  const img = dex && dex.info && dex.info.imageUrl ? '<img src="' + esc(dex.info.imageUrl) + '" alt="" onerror="this.outerHTML=\'<div class=noimg>🐺</div>\'">' : '<div class="noimg">🐺</div>';
+  const img = dex && dex.info && dex.info.imageUrl ? '<img src="' + esc(dex.info.imageUrl) + '" alt="" onerror="this.outerHTML=\'<div class=noimg></div>\'">' : '<div class="noimg"></div>';
   const explorer = d.chainKey === 'sol'
     ? 'https://solscan.io/token/' + d.addr
     : 'https://dexscreener.com/' + CHAINS[d.chainKey].dex + '/' + d.addr;
@@ -966,7 +966,7 @@ function renderReport(data, rep) {
       '<div class="sub">' + short(d.addr) + ' · <a href="' + explorer + '" target="_blank" rel="noopener">open on dexscreener ↗</a></div></div>' +
       '<div class="verdict ' + rep.verdict + '"><small>WOLF VERDICT</small>' + rep.label + '</div>' +
     '</div>' +
-    '<div class="sysnote">🐺 <b>WOLF:</b> ' + note + '</div>' +
+    '<div class="sysnote"> <b>WOLF:</b> ' + note + '</div>' +
     '<div class="threat"><span class="lbl">THREAT INDEX</span><span class="num" style="color:' + vColor + '">' + rep.score + '<span style="font-size:12px;color:var(--muted)">/100</span></span>' +
       '<div class="risk-track"><div class="risk-fill ' + rep.verdict + '" id="riskFill"></div></div></div>' +
     '<div class="stats">' +
@@ -980,7 +980,7 @@ function renderReport(data, rep) {
     '<div class="acts">' +
       '<button class="act-btn primary" onclick="copyReport()">📋 COPY REPORT FOR X</button>' +
       '<button class="act-btn" onclick="shareLink()">🔗 SHARE SCAN</button>' +
-      '<button class="act-btn" onclick="resetScan()">🐺 SCAN ANOTHER</button>' +
+      '<button class="act-btn" onclick="resetScan()"> SCAN ANOTHER</button>' +
     '</div>' +
     '<div class="note">RUGCHECK is a free open-source scanner — not financial advice. A clean scan lowers risk, it does not eliminate it. Only apе what you can afford to lose.</div>' +
   '</div>';
@@ -1011,7 +1011,7 @@ function copyReport() {
               : (d.dex ? d.dex.pairCreatedAt : null);
   const age = ageMs ? fmtAge(ageMs) : '—';
   const lines = [
-    '🐺 RUGCHECK — $' + sym + ' (' + CHAINS[d.chainKey].name + ')',
+    ' RUGCHECK — $' + sym + ' (' + CHAINS[d.chainKey].name + ')',
     'VERDICT: ' + r.rep.label + ' ' + vEmoji + ' — threat index ' + r.rep.score + '/100',
     '• Liquidity: ' + liq,
     '• Pool age: ' + age,
@@ -1021,7 +1021,7 @@ function copyReport() {
     location.origin + location.pathname + '#c=' + d.chainKey + '&a=' + d.addr
   ].filter(Boolean);
   navigator.clipboard.writeText(lines.join('\n')).then(
-    () => showToast('report copied — paste it on X 🐺'),
+    () => showToast('report copied — paste it on X '),
     () => showToast('copy failed', true)
   );
 }
@@ -1169,7 +1169,7 @@ async function startScan() {
 
     await tline('compiling report…');
     await sleep(300);
-    await tline('SCAN COMPLETE. 🐺', 'ok');
+    await tline('SCAN COMPLETE. ', 'ok');
 
     const rep = buildReport(data);
     lastReport = {data, rep};
@@ -1317,7 +1317,7 @@ async function analyzeRisk() {
   const btn = $('aiBtn');
   const box = $('aiReport');
   const load = $('aiLoading');
-  if (!lastReport) { showToast('run a scan first 🐺', true); return; }
+  if (!lastReport) { showToast('run a scan first ', true); return; }
   if (!btn || btn.disabled) return;
   const seq = ++aiSeq;
 
@@ -1687,7 +1687,7 @@ const bootLines = [
   '> honeypot.simulator ............. READY',
   '> mint.forensics ................. READY',
   '> chains: 8 loaded ............... OK',
-  '> the wolf is awake. 🐺'
+  '> the wolf is awake. '
 ];
 let bootDone = false;
 function finishBoot() {
